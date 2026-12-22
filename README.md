@@ -1,65 +1,109 @@
-# CBC Random Forest Predictor 🩸🤖
+# CBC anemia classifier
 
-This project is a **machine learning–powered web application** that predicts health conditions based on **Complete Blood Count (CBC)** parameters.  
-It uses a **Random Forest model** trained on labeled CBC data, exposed via a **FastAPI backend**, and connected to a simple **HTML/CSS/JS frontend**.
+[![CI](https://github.com/mrrajamiaraj/CSE-299-Anemia-Detection/actions/workflows/ci.yml/badge.svg)](https://github.com/mrrajamiaraj/CSE-299-Anemia-Detection/actions/workflows/ci.yml)
 
----
+A web app that sorts a Complete Blood Count (CBC) into one of nine categories: healthy, five kinds of anemia, low platelets, and two leukemia patterns. A saved Random Forest makes the prediction, FastAPI serves it, and a plain HTML, CSS and JavaScript page collects the 14 values.
 
-## 📑 Table of Contents
-1. [Overview](#overview)  
-2. [Features](#features)  
-3. [Tech Stack](#tech-stack)  
-4. [Project Workflow](#project-workflow)  
-5. [Installation](#installation)  
-6. [Usage](#usage)  
-7. [Deployment](#deployment)  
-8. [Future Improvements](#future-improvements)  
-9. [Contributors](#contributors)  
+> **This is a student project, not a medical device.** It has not been clinically validated. Do not use it to diagnose or treat anyone.
 
----
+![The form filled with a low-haemoglobin result, and the prediction table below it](docs/screenshot.png)
 
-## 🔎 Overview
-The project helps doctors and patients **analyze CBC test results automatically**.  
-Users can enter CBC values into a web form, and the trained model provides predictions such as:  
-- Healthy  
-- Normocytic normochromic anemia  
-- Microcytic hypochromic anemia  
-- Other subtypes  
+## How it works
 
----
+```mermaid
+flowchart LR
+    A[Browser form<br/>14 CBC values] -->|POST /predict| B[FastAPI<br/>checks units and ranges]
+    B --> C[Median imputer]
+    C --> D[Random Forest<br/>400 trees]
+    D --> E[Class shares<br/>for 9 categories]
+    E -->|JSON| A
+```
 
-## ✨ Features
-- 🧪 **Random Forest Model** trained on CBC dataset  
-- 🌐 **FastAPI backend** for predictions (`/predict` endpoint)  
-- 💻 **Frontend UI** using HTML, CSS, and JavaScript  
-- 📊 **Prediction Confidence Table** showing class probabilities  
-- 🔔 **Modal Popup** to highlight predictions  
-- 🚀 Deployable on **Fly.io (backend)** and **Netlify (frontend)**  
+| Part | Where | What it does |
+|---|---|---|
+| API | `backend/main.py` | Validates input, runs the model, returns every class with its share |
+| Model | `backend/rf_blood_model.joblib` | scikit-learn pipeline: `SimpleImputer(median)` then `RandomForestClassifier(n_estimators=400, class_weight="balanced", random_state=42)` |
+| Metadata | `backend/rf_metadata.json` | Feature order, class names and the recorded test scores |
+| Page | `frontend/` | Form, error messages and results table; no build step |
 
----
+## Run it
 
-## 🛠️ Tech Stack
-- **Machine Learning**: Python, scikit-learn (Random Forest)  
-- **Backend**: FastAPI, Uvicorn  
-- **Frontend**: HTML, CSS, JavaScript  
-- **Deployment**: Fly.io (API) + Netlify (UI)  
+You need Python 3.11 or 3.12.
 
----
-
-## 🔄 Project Workflow
-1. Train a **Random Forest Classifier** on CBC dataset (`blood.csv`).  
-2. Save the trained model using `joblib`.  
-3. Build a **FastAPI app** that loads the model and exposes a `/predict` endpoint.  
-4. Design a **frontend form** to input CBC values.  
-5. Connect frontend to backend using Fetch API.  
-6. Deploy backend to **Fly.io** and frontend to **Netlify**.  
-
----
-
-## ⚙️ Installation
-
-### Clone Repository
 ```bash
-git clone https://github.com/yourusername/cbc-rf-predictor.git
-cd cbc-rf-predictor
+git clone https://github.com/mrrajamiaraj/CSE-299-Anemia-Detection.git
+cd CSE-299-Anemia-Detection/backend
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn main:app --port 8000
+```
 
+In a second terminal, from the repository root:
+
+```bash
+python -m http.server 5500 -d frontend
+```
+
+Open <http://127.0.0.1:5500>. On your own machine the page calls the local API; interactive API docs are at <http://127.0.0.1:8000/docs>.
+
+**Keep the pinned scikit-learn version.** The model was saved with 1.5.1. Versions 1.6 and 1.7 load it but fail on every prediction, and 1.10 cannot open it.
+
+## API
+
+`POST /predict` takes all 14 values. White cells, lymphocyte and neutrophil counts, and platelets are in **10³/µL**, so a platelet count of 250,000 is entered as `250`.
+
+```bash
+curl -X POST http://127.0.0.1:8000/predict -H 'Content-Type: application/json' -d '{
+  "WBC": 7.0, "LYMp": 30, "NEUTp": 62, "LYMn": 2.1, "NEUTn": 4.3, "RBC": 3.9, "HGB": 8.5,
+  "HCT": 28, "MCV": 68, "MCH": 21, "MCHC": 29, "PLT": 350, "PDW": 14, "PCT": 0.3
+}'
+```
+
+The reply names the top class and gives the share for all nine:
+
+```json
+{ "predicted_class": "Iron deficiency anemia", "probabilities": { "Iron deficiency anemia": 0.945, "...": 0.0 } }
+```
+
+Negative, missing, non-numeric or impossibly large values get a `422` that names the field. `GET /health` lists the features and classes.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `ALLOWED_ORIGINS` | `*` | Comma-separated sites that may call the API |
+| `MODEL_PATH`, `LE_PATH`, `META_PATH` | files in `backend/` | Use a different model |
+
+## Model results
+
+`rf_metadata.json` records these scores from the original held-out test split:
+
+| Metric | Score |
+|---|---|
+| Accuracy | 98.4% |
+| Macro F1 | 0.946 |
+
+Read them with care:
+
+- **They can't be reproduced from this repository.** The training notebook and dataset are not included.
+- **The training data had outliers.** Some of the trees split on impossible values, such as a neutrophil percentage above 2,700.
+- **The diagnoses may follow fixed rules.** Anemia types are largely defined by the same values the model sees, so high accuracy does not show that it finds anything a rule table would miss.
+- **There is no external validation** on patients from another hospital or laboratory.
+
+## Tests
+
+```bash
+pip install -r backend/requirements-dev.txt
+python -m pytest backend/tests
+```
+
+They check that the metadata matches the saved model, that three textbook patterns get the expected label, and that wrong units and impossible values are refused. CI runs them on every pull request.
+
+## Next steps
+
+- Publish the training notebook with a data source and licence, so the scores can be checked.
+- Clean the outliers, retrain, and compare against a simple rule-based baseline.
+- Show which values drove each prediction.
+
+## Author
+
+Maintained by [Md. Raja Mia Raj](https://github.com/mrrajamiaraj). Built for CSE 299 at North South University.
