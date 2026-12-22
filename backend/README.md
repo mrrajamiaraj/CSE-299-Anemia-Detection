@@ -1,23 +1,10 @@
+# Backend
 
-# Backend (FastAPI) — CBC Random Forest Predictor
+FastAPI service for the CBC classifier. Setup, API and test instructions are in the [main README](../README.md).
 
-## Files to place here
-- `rf_blood_model.joblib` — your trained Pipeline (Imputer → RandomForest)
-- `rf_label_encoder.joblib` — the fitted LabelEncoder for the target
-- `rf_metadata.json` — contains `features`, `classes`, `target` (created by the notebook)
+`Dockerfile`, `Procfile` and `fly.toml` are here for hosting. To build the container:
 
-## Run locally
 ```bash
-python -m venv .venv
-. .venv/bin/activate  # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn main:app --host 0.0.0.0 --port 8000
+docker build -t cbc-api .
+docker run -p 8000:8000 cbc-api
 ```
-Open: http://127.0.0.1:8000/health
-
-## Deploy (always online)
-- Push this folder to a GitHub repo.
-- Create a **Web Service** on platforms like **Render** or **Railway**.
-- Set start command to: `uvicorn main:app --host 0.0.0.0 --port 8000`
-- Add environment variables if needed (MODEL_PATH, LE_PATH, META_PATH).
-- Upload your three artifact files or include them in the repo.

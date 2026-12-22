@@ -1,6 +1,8 @@
+# scikit-learn must stay on the version that saved rf_blood_model.joblib.
+# 1.6 and 1.7 load the file but fail on predict; 1.8+ cannot unpickle the trees at all.
+scikit-learn==1.5.1
+joblib>=1.4,<1.6
+numpy>=1.26,<2.3
+pandas>=2.0,<3
 fastapi==0.111.0
 uvicorn[standard]==0.30.1
-pandas>=2.0.0
-numpy>=1.23
-scikit-learn>=1.5.1
-joblib>=1.3

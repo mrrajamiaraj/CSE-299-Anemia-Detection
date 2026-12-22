@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest>=8,<9
+# Starlette 0.37 (from FastAPI 0.111) uses an argument that httpx 0.28 removed.
+httpx<0.28
